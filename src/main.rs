@@ -10,6 +10,11 @@ enum ExitCode {
     EcImpossible = 2,
 }
 
+enum StateMachineParser
+{
+    SmpBlank,
+}
+
 /// try to read a file and put the content in a string
 fn read_file_to_string(filename: &OsString) -> Result<String, std::io::Error> {
     let mut file = File::open(filename)?;
@@ -24,9 +29,21 @@ fn read_file_to_string(filename: &OsString) -> Result<String, std::io::Error> {
 ///  * fill the current TSV with it
 fn parse(data: &str) -> Result<TSVList, ParseError> {
     // loop on each data
-    match get_next_field(data: &str, pos: mut usize){
-    };
+    // recursivity is possible too.
+    lest mut parserState = StateMachineParser::SmpBlank;
+    match parserState {
+        StateMachineParser::SmpBlank => after_blank(),
+    }
 
+};
+
+/// We are not in any data recording : looќing for BEGIN
+fn after_blank(data: &str, mut pos: usize) -> Result<String, std::io::Error> {
+    return get_next_field(data: &str, mut pos: usize);
+}
+
+/// search for the next field
+fn get_next_field(data: &str, mut pos: usize) -> Result<String, std::io::Error> {
 }
 
 /// #TASK
