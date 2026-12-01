@@ -1,0 +1,51 @@
+CRAB 1
+
+BEGIN DEVICE "rv-005"
+  COMMON
+    name = "Granite"
+    manufacturer = "FERROS Demo"
+    serial_number = "G-005"
+    status = "available"
+  ROVER
+    drive_type = "tracks"
+    mileage_km = -5
+    operating_hours = 64
+END DEVICE
+
+BEGIN DEVICE "rv-006"
+  COMMON
+    name = "Shale"
+    manufacturer = "FERROS Demo"
+    status = "available"
+  ROVER
+    drive_type = "tracks"
+    mileage_km = 128
+    operating_hours = 64
+END DEVICE
+
+BEGIN DEVICE "rv-008"
+  COMMON
+    name = "Quartz"
+    manufacturer = "FERROS Demo"
+    serial_number = "G-008"
+    status = "available"
+    status = "available"
+  ROVER
+    drive_type = "tracks"
+    mileage_km = 128
+    operating_hours = 64
+END DEVICE
+
+BEGIN DEVICE "rv-004"
+  COMMON
+    name = "  Basalt  "
+    manufacturer = "FERROS Demo"
+    serial_number = "G-004"
+    status = "available"
+  ROVER
+    drive_type = "tracks"
+    mileage_km = 128
+    operating_hours = 64
+END DEVICE
+
+END EXPORT

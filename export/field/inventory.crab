@@ -1,0 +1,63 @@
+CRAB 1
+
+BEGIN DEVICE "rv-001"
+  COMMON
+    name = "Pebble"
+    manufacturer = "FERROS Demo"
+    serial_number = "G-001"
+    status = "maintenance"
+  ROVER
+    drive_type = "tracks"
+    mileage_km = 128
+    operating_hours = 64
+END DEVICE
+
+BEGIN DEVICE "rv-002"
+  COMMON
+    name = "Flint"
+    manufacturer = "FERROS Demo"
+    serial_number = "G-002"
+    status = "available"
+  ROVER
+    drive_type = "tracks"
+    mileage_km = 128
+    operating_hours = 64
+END DEVICE
+
+BEGIN DEVICE "rv-002"
+  COMMON
+    name = "Flint"
+    manufacturer = "FERROS Demo"
+    serial_number = "G-002"
+    status = "retired"
+  ROVER
+    drive_type = "tracks"
+    mileage_km = 128
+    operating_hours = 64
+END DEVICE
+
+BEGIN DEVICE "rv-003"
+  COMMON
+    name = "Slate"
+    manufacturer = "FERROS Demo"
+    serial_number = "G-003"
+    status = "available"
+  ROVER
+    drive_type = "tracks"
+    mileage_km = 128
+    operating_hours = 64
+END DEVICE
+
+BEGIN DEVICE "rv-003"
+  COMMON
+    name = "Slate"
+    manufacturer = "FERROS Demo"
+    serial_number = "G-003"
+    status = "available"
+  ROVER
+    drive_type = "tracks"
+    mileage_km = 128
+    operating_hours = 64
+END DEVICE
+
+END EXPORT

@@ -1,0 +1,28 @@
+Inventory Data Export
+From: Martin, IT Operations
+
+Here are the files you requested. This is everything I could get off the
+department shares and their old workstation before they pulled the plug.
+
+The original ticket said "export the database" but there is no database to speak
+of. There were a bunch of files and directories on the old workstation, and I
+copied everything I could find. I also found older exports in the backups. I've
+included those because I have no way of telling whether the newer ones contain
+everything.
+
+I don't know what a "CRAB" file is, sorry. I'm just the ops guy, but I did find
+an old manual that looks like it describes the format of the files. I will send it
+along.
+
+The person who ran this system left in a hurry. Their handover document links to a
+wiki that no longer exists, and the vendor's support email bounces back.
+
+I've left the files as I found them. Please work on copies. If we lose something
+from this folder, we'd all be pretty screwed. From what I can tell, they won't
+turn the system back on.
+
+Martin
+
+P.S. No idea why this was sent to IT, but apparently I'm supposed to pass
+it on: "Whoever put Dr. Magnusson's casserole in the microwave: please
+report to the administrator. This is now an HR matter."

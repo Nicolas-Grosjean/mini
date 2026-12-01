@@ -1,0 +1,104 @@
+                 CRAB - Common Record Archive Blocks
+                         Text Export Format
+                              Version 1
+                           August 17, 1974
+
+1.  Scope
+
+    A CRAB file contains records. Each record contains sections, and
+    each section contains fields. Files use the extension .crab.
+    The application defines what the records and fields mean.
+
+2.  File structure
+
+    Files are UTF-8 without a byte order mark. Each line ending may
+    independently be LF or CRLF; a bare CR is invalid. The final newline
+    is optional. Names are case-sensitive.
+
+    Ignore indentation and trailing ASCII spaces or tabs on each line.
+    Ignore empty lines and lines containing only spaces or tabs. A semicolon (;) after
+    indentation begins a comment line. Inline comments are not supported.
+    Comments must also be valid UTF-8.
+
+    The first nonblank, noncomment line is CRAB 1. Zero or more records
+    follow, then END EXPORT. Only blank lines and comments may follow
+    END EXPORT.
+
+3.  Records and fields
+
+    A record has a type, an ID, and one or more sections:
+
+        BEGIN ENTRY "entry-001"
+          DETAILS
+            title = "Sample"
+        END ENTRY
+
+    In this example, ENTRY is the record type, "entry-001" is its ID,
+    DETAILS is a section, and title is a field with the value "Sample".
+
+    BEGIN, the record type, and the quoted ID are separated by single
+    spaces. END is followed by a single space and the same record type.
+    A section starts with its name on a line of its own. Fields belong
+    to that section until the next section or the end of the record.
+
+    Record types and section names start with A-Z and contain only A-Z,
+    0-9, or underscores. BEGIN, END, EXPORT, and CRAB cannot be used as
+    record types or section names.
+
+    Each field is written as:
+
+        name = value
+
+    Field names start with a-z and contain only a-z, 0-9, or underscores.
+    Spaces and tabs around the equals sign are optional. Each field has
+    exactly one value.
+
+    Each header, BEGIN or END line, section name, and field occupies its
+    own line. No extra text may follow it. Records cannot contain other
+    records. Section names cannot repeat within a record; field names
+    cannot repeat within a section. Empty sections are allowed.
+    Fields and sections may appear in any order. Applications may impose
+    additional section ordering requirements. Fields must be inside
+    sections, and sections inside records.
+
+4.  Values
+
+    A value is a quoted string or an unquoted number.
+
+    Strings use double quotes. Double a quote to include it literally:
+
+        title = "The ""Blue"" Edition"
+
+    Backslashes are literal, not escapes. Strings may be empty but cannot
+    contain tabs, carriage returns, or newlines. Preserve their contents
+    exactly, without trimming, case changes, or Unicode normalization.
+    Record IDs follow the same string rules.
+
+    Integers are an optional minus sign followed by one or more ASCII
+    digits. Numbers may additionally have a decimal point followed by
+    one or more digits. Leading zeroes are allowed.
+
+        Valid:    42    042    42.0    -1.5
+        Invalid:  .5    42.    1e3     +42
+
+    Exponents, thousands separators, NaN, and infinity are not supported.
+    Numeric ranges and precision are application-defined. There are no
+    null values, booleans, lists, or nested objects.
+
+    The application decides whether record IDs must be unique and how
+    to handle repeated IDs.
+
+5.  Complete example
+
+    CRAB 1
+
+    BEGIN ENTRY "entry-001"
+      DETAILS
+        title = "The ""Blue"" Edition"
+        publisher = "Example Press"
+      STOCK
+        quantity = 12
+        unit_price = 18.5
+    END ENTRY
+
+    END EXPORT
