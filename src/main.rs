@@ -1,7 +1,7 @@
 use std::env;
 use std::ffi::OsString;
 use std::fs::File;
-use std::io::Read;
+use std::io::{self, BufRead, BufReader};
 
 #[derive(Debug)]
 enum ExitCode {
@@ -9,9 +9,25 @@ enum ExitCode {
     EcErrors = 1,
     EcImpossible = 2,
 }
-
+// error list :
+// file, line number, error type + id?
+/// SmpNewFile : Just open a new file,
+///              GOOD : CRAB 1 --> SmpBlank
+///              NEUTRAL : blank and comment
+/// SmpBlank   : Looking for next record
+///              GOOD : BEGIN DEVICE "<string>" --> SmpBegin
+///              GOOD : END EXPORT --> SmpFileEnd
+///              WARNING : EOF --> ***TODO***
+///              NEUTRAL : blank and comment
+/// SmpBegin   : *** TEMPORARY JUTS LOOKING FOR END DEVICE ***
+///              GOOD : COMMON ***JUST LOOKING FOR END DEVICE*** -> SmpBlank
+///              NEUTRAL : blank and comment
+/// SmpFileEnd : Looking for end of file
 enum StateMachineParser {
+    SmpNewFile,
     SmpBlank,
+    SmpBeginEntry,
+    SmpEndExport,
 }
 
 enum Status {
@@ -23,6 +39,7 @@ struct BaseRecord {
     name: String,
     manufacturer: String,
     serial_number: String,
+    // where it was found (in case of futur error)
     status: Status,
 }
 struct DroneRecord {
@@ -33,10 +50,12 @@ struct DroneRecord {
 }
 struct RoverRecord {
     base: BaseRecord,
+    // bool like in C++? :) or enum.
     is_drive_type_wheels_not_tracks: bool,
-    mileage_km: u64,
-    operating_hours: u64,
+    mileage_km: f64,
+    operating_hours: f64,
 }
+// ? use tuple
 enum Record {
     Drone(DroneRecord),
     Rover(RoverRecord),
@@ -47,11 +66,13 @@ use std::collections::HashMap;
 type Records = HashMap<String, Record>;
 
 /// try to read a file and put the content in a string
-fn read_file_to_string(filename: &OsString) -> Result<String, std::io::Error> {
-    let mut file = File::open(filename)?;
-    let mut contents = String::new();
-    file.read_to_string(&mut contents)?;
-    Ok(contents)
+/// Source : https://doc.rust-lang.org/rust-by-example/std_misc/file/read_lines.html
+/// TODO : directly suppress blank and comment line (but utf8 check)
+fn read_file_to_lines(filename: &OsString) -> io::Result<io::Lines<io::BufReader<File>>> {
+    let file = File::open(filename)?;
+    // let mut contents = String::new();
+    // file.read_to_string(&mut contents)?;
+    Ok(io::BufReader::new(file).lines())
 }
 
 enum ParseError {
@@ -62,22 +83,35 @@ enum ParseError {
 ///  * extract usefull field by usefull field the data
 ///  * Check the correctness of this field,
 ///  * fill the current TSV with it
-fn parse(data: &str) -> Result<Records, ParseError> {
-    // loop on each data
+fn parse(lines: std::io::Lines<BufReader<File>>) -> Result<Records, ParseError> {
+    for line in lines.map_while(Result::ok) {
+        println!("{}", &line);
+    }
+    // loop on each lines
     // recursivity is possible too.
+    let mut current_position: usize = 0;
     let mut parserState = StateMachineParser::SmpBlank;
     match parserState {
-        StateMachineParser::SmpBlank => after_blank(),
+        StateMachineParser::SmpNewFile => unimplemented!(),
+        StateMachineParser::SmpBlank => unimplemented!(),
+        StateMachineParser::SmpBeginEntry => unimplemented!(),
+        StateMachineParser::SmpEndExport => unimplemented!(),
     }
 }
 
-/// We are not in any data recording : looќing for BEGIN
+/// New file, looking for "CRAB 1"
+fn on_new_file(data: &str, mut pos: usize) -> Result<String, std::io::Error> {
+    return get_next_field(data, pos);
+}
+/// We are not in any data recording : looking for BEGIN
 fn after_blank(data: &str, mut pos: usize) -> Result<String, std::io::Error> {
     return get_next_field(data, pos);
 }
 
 /// search for the next field
-fn get_next_field(data: &str, mut pos: usize) -> Result<String, std::io::Error> {}
+fn get_next_field(data: &str, mut pos: usize) -> Result<String, std::io::Error> {
+    unimplemented!();
+}
 
 /// #TASK
 ///
@@ -104,6 +138,7 @@ fn get_next_field(data: &str, mut pos: usize) -> Result<String, std::io::Error> 
 /// #REMEMBER
 /// * cargo fmt / audit / clippy
 ///
+/// Note that evrything is working line by line, so we cut the file into lines directly
 fn main() -> Result<(), ExitCode> {
     // analyse input arguments. When need 1 argument, a file or directory name.
     let args: Vec<OsString> = env::args_os().collect();
@@ -114,17 +149,15 @@ fn main() -> Result<(), ExitCode> {
     }
     // read the file
     let file_or_path = &args[1];
-    match read_file_to_string(file_or_path) {
-        Ok(contents) => println!("File Contents:\n{}", contents),
+    match read_file_to_lines(file_or_path) {
+        Ok(lines) => match parse(lines) {
+            Ok(TSVList) => println!("Our list : {}", TSVList.len()),
+            Err(ParseError) => println!("TODO Parse error"),
+        },
         Err(e) => {
             eprintln!("Error reading file: {}", e);
             return Err(ExitCode::EcImpossible);
         }
-    }
-
-    match parse(&contents) {
-        Ok(TSVList) => println!("Our list : {}", TSVList),
-        Err(ParseError) => println!("TODO Parse error"),
     }
 
     // call the parser
