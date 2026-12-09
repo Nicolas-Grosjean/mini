@@ -1,7 +1,11 @@
 use std::env;
 use std::ffi::OsString;
+use std::fs;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader};
+use std::path::Path;
+
+// use std::iter::MapWhile;
 
 #[derive(Debug)]
 enum ExitCode {
@@ -13,6 +17,7 @@ enum ExitCode {
 // file, line number, error type + id?
 /// SmpNewFile : Just open a new file,
 ///              GOOD : CRAB 1 --> SmpBlank
+///              WARNING : EOF (empty file)
 ///              NEUTRAL : blank and comment
 /// SmpBlank   : Looking for next record
 ///              GOOD : BEGIN DEVICE "<string>" --> SmpBegin
@@ -23,11 +28,12 @@ enum ExitCode {
 ///              GOOD : COMMON ***JUST LOOKING FOR END DEVICE*** -> SmpBlank
 ///              NEUTRAL : blank and comment
 /// SmpFileEnd : Looking for end of file
+#[derive(PartialEq)]
 enum StateMachineParser {
     SmpNewFile,
-    SmpBlank,
-    SmpBeginEntry,
-    SmpEndExport,
+    SmpNewRecord,
+    SmpNewEntry,
+    SmpCommon,
 }
 
 enum Status {
@@ -35,12 +41,20 @@ enum Status {
     Maintenance, // "maintenance",
     Retired,     // "retired",
 }
+#[derive(Default)]
 struct BaseRecord {
-    name: String,
-    manufacturer: String,
-    serial_number: String,
-    // where it was found (in case of futur error)
-    status: Status,
+    name: Option<String>,
+    manufacturer: Option<String>,
+    serial_number: Option<String>,
+    status: Option<Status>,
+}
+impl BaseRecord {
+    fn reset(&mut self) {
+        self.name = None;
+        self.manufacturer = None;
+        self.serial_number = None;
+        self.status = None;
+    }
 }
 struct DroneRecord {
     base: BaseRecord,
@@ -55,7 +69,7 @@ struct RoverRecord {
     mileage_km: f64,
     operating_hours: f64,
 }
-// ? use tuple
+
 enum Record {
     Drone(DroneRecord),
     Rover(RoverRecord),
@@ -64,7 +78,10 @@ enum Record {
 use std::collections::HashMap;
 // the key hash is the id
 type Records = HashMap<String, Record>;
-
+type LineIterator = std::iter::MapWhile<
+    std::io::Lines<std::io::BufReader<File>>,
+    fn(Result<String, std::io::Error>) -> Option<String>,
+>;
 /// try to read a file and put the content in a string
 /// Source : https://doc.rust-lang.org/rust-by-example/std_misc/file/read_lines.html
 /// TODO : directly suppress blank and comment line (but utf8 check)
@@ -79,38 +96,77 @@ enum ParseError {
     UnknownError,
 }
 
+enum TypeOfLine {
+    TOLCrab1,
+    TOLEmpty,
+    TOLComment,
+    TOLCommon,
+    TOLBeginEntryId(String),
+
+    TOLUnknown,
+}
+fn type_of_line(current_line: &str) -> TypeOfLine {
+    let dry_line = current_line.trim();
+    if dry_line.len() == 0 {
+        return TypeOfLine::TOLEmpty; // ~~~~~~~~~~~~~~~~~>>>>
+    } else if dry_line.chars().next() == Some(';') {
+        return TypeOfLine::TOLComment; // ~~~~~~~~~~~~~~~~~>>>>
+    } else if dry_line == "CRAB 1" {
+        return TypeOfLine::TOLCrab1; // ~~~~~~~~~~~~~~~~~>>>>
+    } else if dry_line == "COMMON" {
+        return TypeOfLine::TOLCommon; // ~~~~~~~~~~~~~~~~~>>>>
+    } else if dry_line.starts_with("BEGIN DEVICE ") {
+        let id = dry_line.strip_prefix("BEGIN ENTRY ").unwrap().trim();
+        // ***TODO*** Check id validity (CRAB-FORMAT 4. )
+        return TypeOfLine::TOLBeginEntryId(id.to_string()); // ~~~~~~~~~~~~~~~~~>>>>
+    } else {
+        return TypeOfLine::TOLUnknown; // ~~~~~~~~~~~~~~~~~>>>>
+    }
+}
+
 /// In a loop,
 ///  * extract usefull field by usefull field the data
 ///  * Check the correctness of this field,
 ///  * fill the current TSV with it
 fn parse(lines: std::io::Lines<BufReader<File>>) -> Result<Records, ParseError> {
+    // fn parse(lines: std::io::Lines<BufReader<File>>) {
+    // let mut lines: std::iter::MapWhile< std::io::Lines<std::io::BufReader<File>>, fn(Result<String, std::io::Error>) -> Option<String>, > = lines.map_while(Result::ok);
+    // let mut lines = lines.map_while(Result::ok);
+    // let mut lines: LineIterator = lines.map_while(Result::ok);
+    let mut parserState = StateMachineParser::SmpNewFile;
+    let mut common = BaseRecord::default();
     for line in lines.map_while(Result::ok) {
+        // check the line type
         println!("{}", &line);
-    }
-    // loop on each lines
-    // recursivity is possible too.
-    let mut current_position: usize = 0;
-    let mut parserState = StateMachineParser::SmpBlank;
-    match parserState {
-        StateMachineParser::SmpNewFile => unimplemented!(),
-        StateMachineParser::SmpBlank => unimplemented!(),
-        StateMachineParser::SmpBeginEntry => unimplemented!(),
-        StateMachineParser::SmpEndExport => unimplemented!(),
-    }
-}
 
-/// New file, looking for "CRAB 1"
-fn on_new_file(data: &str, mut pos: usize) -> Result<String, std::io::Error> {
-    return get_next_field(data, pos);
-}
-/// We are not in any data recording : looking for BEGIN
-fn after_blank(data: &str, mut pos: usize) -> Result<String, std::io::Error> {
-    return get_next_field(data, pos);
-}
+        match type_of_line(&line) {
+            TypeOfLine::TOLCrab1 => {
+                if parserState == StateMachineParser::SmpNewFile {
+                    parserState = StateMachineParser::SmpNewRecord;
+                } else {
+                    todo!("Unexpected CRAB 1");
+                }
+            }
+            TypeOfLine::TOLEmpty => {}
+            TypeOfLine::TOLComment => {}
+            TypeOfLine::TOLBeginEntryId(id) => todo!("begin device"),
+            TypeOfLine::TOLCommon => {
+                if parserState == StateMachineParser::SmpNewEntry {
+                    // improvement : create a fn enter_common_state
+                    // improvement2 : create a fn in base enter_common_state
+                    parserState = StateMachineParser::SmpCommon;
+                    common.reset();
+                } else {
+                    todo!("Unexpected COMMON");
+                }
+            }
+            TypeOfLine::TOLUnknown => todo!(), // wrong data...
+        }
+    }
+    // let line = lines.next();
+    // println!("{:?}", &line);
 
-/// search for the next field
-fn get_next_field(data: &str, mut pos: usize) -> Result<String, std::io::Error> {
-    unimplemented!();
+    todo!()
 }
 
 /// #TASK
@@ -138,7 +194,7 @@ fn get_next_field(data: &str, mut pos: usize) -> Result<String, std::io::Error> 
 /// #REMEMBER
 /// * cargo fmt / audit / clippy
 ///
-/// Note that evrything is working line by line, so we cut the file into lines directly
+/// Note that everything is working line by line, so we cut the file into lines directly
 fn main() -> Result<(), ExitCode> {
     // analyse input arguments. When need 1 argument, a file or directory name.
     let args: Vec<OsString> = env::args_os().collect();
@@ -164,3 +220,28 @@ fn main() -> Result<(), ExitCode> {
     // save data
     return Ok(());
 }
+
+// For directories and test :
+// sources : https://brights.sana.ai/program/2eefd4cf-d92a-4db2-9a7e-14d24f860792/s/bqPRXnnDpnyA/file:wG7iT8arxFqd
+// Read directory :
+fn read_entries(path: &Path) -> io::Result<Vec<fs::DirEntry>> {
+    let mut entries = Vec::new();
+    // First failure point: open the directory.
+    for entry in fs::read_dir(path)? {
+        // Second: read an individual entry.
+        entries.push(entry?);
+    }
+    Ok(entries)
+}
+// Inside list_directory's loop; output is &mut impl io::Write.
+// writeln!(
+// output,
+// "{}{} {:>10} {:>12} {}",
+// kind,
+// permissions,
+// meta.len(),
+// timestamp(modified),
+// entry.file_name().to_string_lossy(),
+// )
+// .map_err(|error| AppError::new("write listing for", path, error))?;
+// writeln! adds a newline and returns output errors instead of panicking.
