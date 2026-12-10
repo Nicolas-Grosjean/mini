@@ -16,18 +16,20 @@ enum ExitCode {
 // error list :
 // file, line number, error type + id?
 /// SmpNewFile : Just open a new file,
-///              GOOD : CRAB 1 --> SmpBlank
+///              GOOD : CRAB 1 --> SmpNewRecord
 ///              WARNING : EOF (empty file)
 ///              NEUTRAL : blank and comment
-/// SmpBlank   : Looking for next record
+/// SmpNewRecord Looking for next record
 ///              GOOD : BEGIN DEVICE "<string>" --> SmpBegin
 ///              GOOD : END EXPORT --> SmpFileEnd
 ///              WARNING : EOF --> ***TODO***
 ///              NEUTRAL : blank and comment
-/// SmpBegin   : *** TEMPORARY JUTS LOOKING FOR END DEVICE ***
-///              GOOD : COMMON ***JUST LOOKING FOR END DEVICE*** -> SmpBlank
+/// SmpNewEntry: GOOD : COMMON -> SmpCommon
 ///              NEUTRAL : blank and comment
-/// SmpFileEnd : Looking for end of file
+/// SmpCommon  : GOOD : name =
+///              GOOD : manufacturer =
+///              GOOD : serial_number =
+///              GOOD : maintenance =
 #[derive(PartialEq)]
 enum StateMachineParser {
     SmpNewFile,
@@ -101,26 +103,41 @@ enum TypeOfLine {
     TOLEmpty,
     TOLComment,
     TOLCommon,
+    TOLRover,
+    TOLDrone,
     TOLBeginEntryId(String),
+    TOLData((String, String)),
 
     TOLUnknown,
 }
 fn type_of_line(current_line: &str) -> TypeOfLine {
     let dry_line = current_line.trim();
+    const BEGIN_DEV: &str = "BEGIN DEVICE ";
     if dry_line.len() == 0 {
         return TypeOfLine::TOLEmpty; // ~~~~~~~~~~~~~~~~~>>>>
     } else if dry_line.chars().next() == Some(';') {
         return TypeOfLine::TOLComment; // ~~~~~~~~~~~~~~~~~>>>>
-    } else if dry_line == "CRAB 1" {
-        return TypeOfLine::TOLCrab1; // ~~~~~~~~~~~~~~~~~>>>>
-    } else if dry_line == "COMMON" {
-        return TypeOfLine::TOLCommon; // ~~~~~~~~~~~~~~~~~>>>>
-    } else if dry_line.starts_with("BEGIN DEVICE ") {
-        let id = dry_line.strip_prefix("BEGIN ENTRY ").unwrap().trim();
+    } else if dry_line.starts_with(BEGIN_DEV) {
+        let id = dry_line.strip_prefix(BEGIN_DEV).unwrap().trim();
         // ***TODO*** Check id validity (CRAB-FORMAT 4. )
         return TypeOfLine::TOLBeginEntryId(id.to_string()); // ~~~~~~~~~~~~~~~~~>>>>
     } else {
-        return TypeOfLine::TOLUnknown; // ~~~~~~~~~~~~~~~~~>>>>
+        match dry_line.split_once('=') {
+            None => {
+                match dry_line {
+                    "COMMON" => return TypeOfLine::TOLCommon, // ~~~~~~~~~~~~~~~~~>>>>
+                    "CRAB 1" => return TypeOfLine::TOLCrab1,  // ~~~~~~~~~~~~~~~~~>>>>
+                    "DRONE" => return TypeOfLine::TOLDrone,   // ~~~~~~~~~~~~~~~~~>>>>
+                    "ROVER" => return TypeOfLine::TOLRover,   // ~~~~~~~~~~~~~~~~~>>>>
+                    // TODO "END DEVICE" => return TypeOfLine::TOLEndDevice, // ~~~~~~~~~~~~~~~~~>>>>
+                    // TODO "END EXPORT" => return TypeOfLine::TOLEndExport, // ~~~~~~~~~~~~~~~~~>>>>
+                    _ => return TypeOfLine::TOLUnknown, // ~~~~~~~~~~~~~~~~~>>>>
+                }
+            }
+            Some((key, value)) => {
+                return TypeOfLine::TOLData((key.trim().to_string(), value.trim().to_string()))
+            } // ~~~~~~~~~~~~~~~~~>>>>
+        }
     }
 }
 
@@ -149,18 +166,19 @@ fn parse(lines: std::io::Lines<BufReader<File>>) -> Result<Records, ParseError> 
             }
             TypeOfLine::TOLEmpty => {}
             TypeOfLine::TOLComment => {}
-            TypeOfLine::TOLBeginEntryId(id) => todo!("begin device"),
+            TypeOfLine::TOLBeginEntryId(id) => todo!("begin device {}", id),
             TypeOfLine::TOLCommon => {
                 if parserState == StateMachineParser::SmpNewEntry {
-                    // improvement : create a fn enter_common_state
-                    // improvement2 : create a fn in base enter_common_state
                     parserState = StateMachineParser::SmpCommon;
                     common.reset();
                 } else {
                     todo!("Unexpected COMMON");
                 }
             }
-            TypeOfLine::TOLUnknown => todo!(), // wrong data...
+            TypeOfLine::TOLData((key, vaļue)) => todo!(),
+            TypeOfLine::TOLRover => todo!(),
+            TypeOfLine::TOLDrone => todo!(),
+            TypeOfLine::TOLUnknown => todo!(),
         }
     }
     // let line = lines.next();
